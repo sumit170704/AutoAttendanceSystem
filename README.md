@@ -1,4 +1,4 @@
-# AttendEye — Smart Attendance System Using Face Recognition and GPS
+# Upasthiti — Smart Attendance System Using Face Recognition and GPS
 
 A full-stack web-based automated attendance system built with Django, InsightFace and Qdrant. Upload a group photo, and the system detects every face, matches it against stored embeddings, and marks attendance — all in seconds.
 
