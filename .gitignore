@@ -1,0 +1,78 @@
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# ── Virtual Environment ───────────────────────────────────────────────────────
+venv/
+env/
+.venv/
+.env/
+
+# ── Django ────────────────────────────────────────────────────────────────────
+*.sqlite3
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
+
+# ── Media files (uploaded photos — do not commit) ─────────────────────────────
+media/
+
+# ── Dataset folders (large binary files — do not commit) ──────────────────────
+Image_Data/
+Cropped_Image_Data/
+
+# ── InsightFace model cache ───────────────────────────────────────────────────
+.insightface/
+~/.insightface/
+
+# ── Environment variables ─────────────────────────────────────────────────────
+.env
+.env.local
+.env.production
+*.env
+
+# ── macOS ─────────────────────────────────────────────────────────────────────
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+
+# ── IDE / Editor ──────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ── Jupyter Notebook ──────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+*.ipynb
+
+# ── Static files (collected) ──────────────────────────────────────────────────
+staticfiles/
+static_root/
+
+# ── Coverage / Testing ────────────────────────────────────────────────────────
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+
+# ── Migrations (optional — keep if you want to track DB schema) ───────────────
+# attendance/migrations/
+
+# ── Temporary / generated files ───────────────────────────────────────────────
+*.tmp
+*.bak
+*.orig
+*.pid
