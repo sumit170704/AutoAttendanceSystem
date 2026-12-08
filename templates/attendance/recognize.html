@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Take Attendance{% endblock %}
+{% block page_title %}Take Attendance — Upload Group Photos{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-lg-8">
+    <div class="card shadow-sm" style="border-radius:14px;">
+      <div class="card-body p-4">
+
+        <h5 class="fw-semibold mb-1">
+          <i class="bi bi-person-bounding-box text-primary me-2"></i>Group Photo Recognition
+        </h5>
+        <p class="text-muted small mb-4">
+          Upload one or more group photos. The system will detect all faces in
+          each photo, match them against the Qdrant database, and record
+          attendance automatically. Duplicate matches across photos are merged.
+        </p>
+
+        <form method="post" enctype="multipart/form-data" id="recognize-form">
+          {% csrf_token %}
+
+          <!-- Drop zone — multiple files -->
+          <div class="drop-zone mb-3" id="drop-zone"
+               onclick="document.getElementById('id_group_photos').click()">
+            <i class="bi bi-cloud-arrow-up fs-2 text-primary d-block mb-2"></i>
+            <p class="mb-1 fw-medium">Click or drag &amp; drop photos here</p>
+            <small class="text-muted">JPG · PNG · WEBP — Multiple files allowed</small>
+            <input type="file" name="group_photos" id="id_group_photos"
+                   accept="image/*" multiple style="display:none;">
+          </div>
+
+          <!-- Multiple previews -->
+          <div id="preview-wrapper" class="mb-3 d-none">
+            <div class="d-flex flex-wrap gap-2" id="preview-grid"></div>
+            <small class="text-muted mt-1 d-block" id="file-count"></small>
+          </div>
+
+          {% if form.group_photos.errors %}
+            <div class="text-danger small mb-2">{{ form.group_photos.errors }}</div>
+          {% endif %}
+
+          <!-- Subject & Date row -->
+          <div class="row g-3 mb-3">
+            <div class="col-sm-8">
+              <label class="form-label small fw-medium">Subject / Lecture</label>
+              <input type="text" name="subject" class="form-control"
+                     placeholder="e.g. Data Structures"
+                     value="{{ form.subject.value|default_if_none:'' }}">
+            </div>
+            <div class="col-sm-4">
+              <label class="form-label small fw-medium">Date</label>
+              <input type="date" name="session_date" class="form-control"
+                     value="{{ form.session_date.value|default:'' }}">
+            </div>
+          </div>
+
+          <button type="submit" class="btn btn-primary w-100 py-2" id="submit-btn"
+                  onclick="showSpinner(event)">
+            <i class="bi bi-play-circle me-1"></i> Detect &amp; Recognize Faces
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- How it works -->
+    <div class="card mt-3 shadow-sm" style="border-radius:14px;">
+      <div class="card-body px-4 py-3">
+        <h6 class="fw-semibold mb-3">How it works</h6>
+        <div class="d-flex gap-3 align-items-start mb-2">
+          <span class="badge bg-primary rounded-pill">1</span>
+          <span class="small text-muted">InsightFace detects all faces in each photo (det_thresh 0.40).</span>
+        </div>
+        <div class="d-flex gap-3 align-items-start mb-2">
+          <span class="badge bg-primary rounded-pill">2</span>
+          <span class="small text-muted">Each face embedding is matched against the Qdrant collection.</span>
+        </div>
+        <div class="d-flex gap-3 align-items-start">
+          <span class="badge bg-primary rounded-pill">3</span>
+          <span class="small text-muted">Same student appearing in multiple photos is counted only once.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const input    = document.getElementById('id_group_photos');
+  const dropZone = document.getElementById('drop-zone');
+  const previewWrap = document.getElementById('preview-wrapper');
+  const previewGrid = document.getElementById('preview-grid');
+  const fileCount    = document.getElementById('file-count');
+
+  let allFiles = [];
+
+  input.addEventListener('change', function () {
+    addFiles(Array.from(this.files));
+  });
+
+  dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.style.background = '#ede9fe'; });
+  dropZone.addEventListener('dragleave', () => { dropZone.style.background = ''; });
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.style.background = '';
+    const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+    addFiles(files);
+    // Also set on input
+    const dt = new DataTransfer();
+    allFiles.forEach(f => dt.items.add(f));
+    input.files = dt.files;
+  });
+
+  function addFiles(files) {
+    files.forEach(file => {
+      if (!allFiles.some(f => f.name === file.name && f.size === file.size)) {
+        allFiles.push(file);
+      }
+    });
+    renderPreviews();
+    // Sync to input
+    const dt = new DataTransfer();
+    allFiles.forEach(f => dt.items.add(f));
+    input.files = dt.files;
+  }
+
+  function renderPreviews() {
+    previewGrid.innerHTML = '';
+    if (allFiles.length === 0) {
+      previewWrap.classList.add('d-none');
+      return;
+    }
+    previewWrap.classList.remove('d-none');
+    fileCount.textContent = allFiles.length + ' photo(s) selected';
+
+    allFiles.forEach((file, idx) => {
+      const wrapper = document.createElement('div');
+      wrapper.style.cssText = 'position:relative; display:inline-block;';
+
+      const img = document.createElement('img');
+      img.style.cssText = 'width:100px; height:100px; object-fit:cover; border-radius:8px; border:1px solid #e2e8f0;';
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.innerHTML = '<i class="bi bi-x-lg"></i>';
+      removeBtn.style.cssText = 'position:absolute; top:2px; right:2px; border:none; background:rgba(0,0,0,0.6); color:#fff; border-radius:50%; width:20px; height:20px; font-size:10px; display:flex; align-items:center; justify-content:center; cursor:pointer;';
+      removeBtn.onclick = () => {
+        allFiles.splice(idx, 1);
+        renderPreviews();
+        const dt = new DataTransfer();
+        allFiles.forEach(f => dt.items.add(f));
+        input.files = dt.files;
+      };
+
+      const label = document.createElement('div');
+      label.style.cssText = 'font-size:10px; text-align:center; max-width:100px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-top:2px;';
+      label.textContent = file.name;
+
+      const container = document.createElement('div');
+      container.style.cssText = 'text-align:center;';
+      wrapper.appendChild(img);
+      wrapper.appendChild(removeBtn);
+      container.appendChild(wrapper);
+      container.appendChild(label);
+      previewGrid.appendChild(container);
+
+      const reader = new FileReader();
+      reader.onload = e => { img.src = e.target.result; };
+      reader.readAsDataURL(file);
+    });
+  }
+</script>
+{% endblock %}

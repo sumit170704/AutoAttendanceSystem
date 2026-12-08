@@ -1,0 +1,336 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}Auto Attendance{% endblock %}</title>
+
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        crossorigin="anonymous">
+  <link rel="stylesheet"
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+  <style>
+    /* ─── Variables ──────────────────────────────────────────── */
+    :root {
+      --sidebar-w:    250px;
+      --topbar-h:     56px;
+      --sidebar-bg:   #1e1e2d;
+      --sidebar-hover:#2d2d3e;
+      --primary:      #4f46e5;
+    }
+
+    /* ─── Reset & base ───────────────────────────────────────── */
+    * { box-sizing: border-box; }
+    body { background: #f1f5f9; margin: 0; font-family: system-ui, sans-serif; }
+
+    /* ─── Overlay (mobile only) ─────────────────────────────── */
+    #sidebar-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.5);
+      z-index: 1040;
+    }
+    #sidebar-overlay.show { display: block; }
+
+    /* ─── Sidebar ────────────────────────────────────────────── */
+    #sidebar {
+      position: fixed; top: 0; left: 0;
+      width: var(--sidebar-w); height: 100vh;
+      background: var(--sidebar-bg);
+      display: flex; flex-direction: column;
+      z-index: 1050;
+      overflow-y: auto;
+      overflow-x: hidden;
+      transition: transform .25s ease;
+    }
+
+    /* mobile: hide sidebar off-screen */
+    @media (max-width: 991.98px) {
+      #sidebar { transform: translateX(-100%); }
+      #sidebar.open { transform: translateX(0); }
+      #main-content { margin-left: 0 !important; }
+    }
+
+    /* desktop: always visible */
+    @media (min-width: 992px) {
+      #sidebar { transform: translateX(0) !important; }
+      #main-content { margin-left: var(--sidebar-w); }
+    }
+
+    /* ─── Sidebar inner ──────────────────────────────────────── */
+    .sidebar-brand {
+      padding: 1rem 1.2rem;
+      font-size: 1.05rem; font-weight: 700;
+      color: #fff; letter-spacing: .3px;
+      border-bottom: 1px solid #2d2d3e;
+      display: flex; align-items: center; gap: .5rem;
+      flex-shrink: 0;
+    }
+    .sidebar-brand span { color: #818cf8; }
+
+    .sidebar-label {
+      font-size: .65rem; text-transform: uppercase;
+      letter-spacing: .08em; color: #4b5563;
+      padding: .9rem 1.2rem .25rem;
+    }
+    .sidebar-link {
+      color: #9ca3af;
+      padding: .55rem 1.2rem;
+      font-size: .875rem;
+      display: flex; align-items: center; gap: .5rem;
+      text-decoration: none;
+      transition: background .15s, color .15s;
+    }
+    .sidebar-link:hover,
+    .sidebar-link.active { background: var(--sidebar-hover); color: #fff; }
+    .sidebar-link.sub { padding-left: 2.4rem; font-size: .8rem; }
+
+    .sidebar-user {
+      margin-top: auto;
+      border-top: 1px solid #2d2d3e;
+      padding: .9rem 1.2rem;
+      flex-shrink: 0;
+    }
+    .sidebar-user .u-name { color: #fff; font-size: .82rem; font-weight: 600; }
+    .sidebar-user .u-role { color: #6b7280; font-size: .68rem; }
+    .sidebar-user .u-logout {
+      color: #ef4444; font-size: .78rem; text-decoration: none;
+      display: flex; align-items: center; gap: .4rem; margin-top: .4rem;
+    }
+    .sidebar-user .u-logout:hover { color: #f87171; }
+
+    /* ─── Topbar ─────────────────────────────────────────────── */
+    #topbar {
+      position: sticky; top: 0; z-index: 1030;
+      background: #fff;
+      border-bottom: 1px solid #e2e8f0;
+      height: var(--topbar-h);
+      padding: 0 1.2rem;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    #menu-toggle {
+      background: none; border: none; padding: .3rem .5rem;
+      color: #374151; font-size: 1.3rem; cursor: pointer;
+      border-radius: 6px;
+      display: none;        /* hidden on desktop */
+    }
+    @media (max-width: 991.98px) { #menu-toggle { display: flex; } }
+
+    .topbar-title {
+      font-size: .9rem; font-weight: 600; color: #64748b;
+      /* hide on very small screens to avoid overflow */
+    }
+    @media (max-width: 479px) { .topbar-title { display: none; } }
+
+    /* ─── Page content ───────────────────────────────────────── */
+    #main-content { min-height: 100vh; }
+    .page-content { padding: 1.2rem; }
+    @media (min-width: 768px) { .page-content { padding: 1.6rem; } }
+    @media (min-width: 992px) { .page-content { padding: 1.8rem; } }
+
+    /* ─── Shared components ──────────────────────────────────── */
+    .stat-card {
+      border: none; border-radius: 12px;
+      background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.07);
+    }
+    .stat-card .icon-box {
+      width: 48px; height: 48px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.3rem; flex-shrink: 0;
+    }
+
+    .badge-present { background: #dcfce7; color: #15803d; }
+    .badge-absent  { background: #fee2e2; color: #b91c1c; }
+    .badge-unknown { background: #fef9c3; color: #854d0e; }
+
+    .table-card { border-radius: 12px; }
+    .table-card > .card-header { border-radius: 12px 12px 0 0; }
+    .table-card .table-responsive { border-radius: 0 0 12px 12px; overflow-x: auto; }
+
+    /* ─── Global: all table-responsive divs scroll properly ─── */
+    .table-responsive {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    /* Prevent parent card from clipping the scroll */
+    .card:has(.table-responsive) { overflow: visible !important; }
+    .table-responsive:last-child { border-radius: 0 0 12px 12px; }
+
+    /* table responsive text size on mobile */
+    @media (max-width: 575px) {
+      .table { font-size: .8rem; }
+      .table td, .table th { padding: .5rem .4rem; }
+    }
+
+    .drop-zone {
+      border: 2px dashed #a5b4fc; border-radius: 14px;
+      background: #f5f3ff; text-align: center;
+      padding: 2rem 1rem; cursor: pointer;
+      transition: background .2s;
+    }
+    .drop-zone:hover { background: #ede9fe; }
+    .drop-zone input[type=file] { display: none; }
+
+    /* ─── Spinner overlay ────────────────────────────────────── */
+    #spinner-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.5);
+      z-index: 9999; align-items: center; justify-content: center;
+      flex-direction: column; gap: 1rem; color: #fff;
+    }
+    #spinner-overlay.show { display: flex; }
+
+    /* ─── Card border-radius on small screen ─────────────────── */
+    @media (max-width: 575px) {
+      .card { border-radius: 10px !important; }
+    }
+  </style>
+
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+<!-- Spinner overlay -->
+<div id="spinner-overlay">
+  <div class="spinner-border text-light" style="width:3rem;height:3rem;"></div>
+  <p class="mb-0 fs-5">Processing… please wait</p>
+</div>
+
+<!-- Mobile sidebar overlay -->
+<div id="sidebar-overlay" onclick="closeSidebar()"></div>
+
+<!-- ═══════════════════════════════════════════════════════
+     SIDEBAR
+═══════════════════════════════════════════════════════ -->
+<nav id="sidebar">
+
+  <!-- Brand + mobile close -->
+  <div class="sidebar-brand">
+    <i class="bi bi-camera-video-fill text-indigo-400"></i>
+    Auto<span>Attend</span>
+    <button id="sidebar-close" class="ms-auto btn btn-sm p-0"
+            style="background:none;border:none;color:#9ca3af;font-size:1.1rem;"
+            onclick="closeSidebar()">
+      <i class="bi bi-x-lg"></i>
+    </button>
+  </div>
+
+  <div class="sidebar-label">Main</div>
+  <a href="{% url 'attendance:dashboard' %}"
+     class="sidebar-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"
+     onclick="closeSidebarOnMobile()">
+    <i class="bi bi-speedometer2"></i> Dashboard
+  </a>
+  <a href="{% url 'attendance:recognize' %}"
+     class="sidebar-link {% if request.resolver_match.url_name == 'recognize' %}active{% endif %}"
+     onclick="closeSidebarOnMobile()">
+    <i class="bi bi-person-bounding-box"></i> Take Attendance
+  </a>
+  <a href="{% url 'attendance:history' %}"
+     class="sidebar-link {% if request.resolver_match.url_name == 'history' %}active{% endif %}"
+     onclick="closeSidebarOnMobile()">
+    <i class="bi bi-clock-history"></i> History
+  </a>
+
+  {% if user.is_staff %}
+  <div class="sidebar-label">Admin</div>
+  <a href="{% url 'attendance:add_person' %}"
+     class="sidebar-link sub {% if request.resolver_match.url_name == 'add_person' %}active{% endif %}"
+     onclick="closeSidebarOnMobile()">
+    <i class="bi bi-person-plus"></i> Add Person
+  </a>
+  <a href="{% url 'attendance:pipeline_crop_embed' %}"
+     class="sidebar-link sub {% if request.resolver_match.url_name == 'pipeline_crop_embed' %}active{% endif %}"
+     onclick="closeSidebarOnMobile()">
+    <i class="bi bi-cpu"></i> Step 1 · Crop &amp; Embed
+  </a>
+  <a href="{% url 'attendance:pipeline_metadata' %}"
+     class="sidebar-link sub {% if request.resolver_match.url_name == 'pipeline_metadata' %}active{% endif %}"
+     onclick="closeSidebarOnMobile()">
+    <i class="bi bi-table"></i> Step 2 · Metadata
+  </a>
+  <a href="{% url 'attendance:manage_users' %}"
+     class="sidebar-link {% if request.resolver_match.url_name == 'manage_users' %}active{% endif %}"
+     onclick="closeSidebarOnMobile()">
+    <i class="bi bi-people"></i> Manage Users
+  </a>
+  {% endif %}
+
+  <div class="sidebar-user">
+    <div class="u-name"><i class="bi bi-person-circle me-1"></i>{{ user.get_full_name|default:user.username }}</div>
+    <div class="u-role">{% if user.is_staff %}Administrator{% else %}Faculty / CR{% endif %}</div>
+    <a href="{% url 'attendance:logout' %}" class="u-logout">
+      <i class="bi bi-box-arrow-right"></i> Logout
+    </a>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════
+     MAIN CONTENT
+═══════════════════════════════════════════════════════ -->
+<div id="main-content">
+
+  <!-- Topbar -->
+  <div id="topbar">
+    <div class="d-flex align-items-center gap-2">
+      <button id="menu-toggle" onclick="openSidebar()" aria-label="Open menu">
+        <i class="bi bi-list"></i>
+      </button>
+      <span class="topbar-title">{% block page_title %}Dashboard{% endblock %}</span>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge {% if user.is_staff %}bg-primary{% else %}bg-success{% endif %} d-none d-sm-inline">
+        {% if user.is_staff %}Admin{% else %}Faculty / CR{% endif %}
+      </span>
+      <span class="text-muted small d-none d-md-inline">{{ user.username }}</span>
+    </div>
+  </div>
+
+  <!-- Messages -->
+  <div class="page-content pb-0">
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endfor %}
+  </div>
+
+  <!-- Page content -->
+  <div class="page-content pt-2">
+    {% block content %}{% endblock %}
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+        crossorigin="anonymous"></script>
+
+<script>
+  /* ── Sidebar open / close ── */
+  function openSidebar() {
+    document.getElementById('sidebar').classList.add('open');
+    document.getElementById('sidebar-overlay').classList.add('show');
+    document.body.style.overflow = 'hidden';
+  }
+  function closeSidebar() {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebar-overlay').classList.remove('show');
+    document.body.style.overflow = '';
+  }
+  function closeSidebarOnMobile() {
+    if (window.innerWidth < 992) closeSidebar();
+  }
+
+  /* ── Spinner ── */
+  function showSpinner(e) {
+    document.getElementById('spinner-overlay').classList.add('show');
+  }
+</script>
+
+{% block extra_js %}{% endblock %}
+</body>
+</html>

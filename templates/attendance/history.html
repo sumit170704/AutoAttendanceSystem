@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Attendance History{% endblock %}
+{% block page_title %}Attendance History{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h6 class="mb-0 text-muted">All recorded sessions</h6>
+  <a href="{% url 'attendance:recognize' %}" class="btn btn-primary btn-sm">
+    <i class="bi bi-plus-circle me-1"></i>New Session
+  </a>
+</div>
+
+<div class="card shadow-sm table-card">
+  <div class="card-body p-0">
+    {% if sessions %}
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle" style="min-width:650px;">
+        <thead class="table-light">
+          <tr>
+            <th class="ps-4">#</th>
+            <th>Date</th>
+            <th>Subject</th>
+            <th>Total Faces</th>
+            <th>Recognized</th>
+            <th>Unknown</th>
+            <th>Created</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in sessions %}
+          <tr>
+            <td class="ps-4 text-muted">{{ s.id }}</td>
+            <td class="text-nowrap">{{ s.session_date }}</td>
+            <td>{{ s.subject|default:"—" }}</td>
+            <td><span class="badge bg-secondary">{{ s.total_faces }}</span></td>
+            <td><span class="badge badge-present">{{ s.recognized }}</span></td>
+            <td><span class="badge badge-absent">{{ s.unknown }}</span></td>
+            <td class="text-muted small text-nowrap">{{ s.created_at|date:"d M Y, H:i" }}</td>
+            <td class="text-nowrap">
+              <a href="{% url 'attendance:session_detail' s.id %}"
+                 class="btn btn-sm btn-outline-primary me-1" title="View">
+                <i class="bi bi-eye"></i>
+              </a>
+              {% if user.is_staff %}
+              <a href="{% url 'attendance:export_csv' s.id %}"
+                 class="btn btn-sm btn-outline-success me-1" title="Export CSV">
+                <i class="bi bi-download"></i>
+              </a>
+              <form method="post"
+                    action="{% url 'attendance:delete_session' s.id %}"
+                    style="display:inline;"
+                    onsubmit="return confirm('Delete Session #{{ s.id }} ({{ s.session_date }})?\n\nAll attendance records will also be deleted.')">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
+                  <i class="bi bi-trash"></i>
+                </button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="text-center py-5 text-muted">
+      <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+      No sessions recorded yet.
+      <a href="{% url 'attendance:recognize' %}">Take your first attendance</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

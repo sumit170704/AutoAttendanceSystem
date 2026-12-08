@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% block title %}Add Person{% endblock %}
+{% block page_title %}Add Person — Upload Photos{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+
+  <!-- ── Left: Upload form ── -->
+  <div class="col-12 col-lg-6">
+    <div class="card shadow-sm" style="border-radius:14px;">
+      <div class="card-header bg-white py-3 px-4 border-0">
+        <h6 class="mb-0 fw-semibold">
+          <i class="bi bi-person-plus-fill text-primary me-2"></i>Add New Person
+        </h6>
+      </div>
+      <div class="card-body px-4 pb-4 pt-2">
+        <p class="text-muted small mb-4">
+          Upload photos for a new student or faculty member. A folder will be
+          created automatically in <code>Image_Data/</code> — ready for
+          <a href="{% url 'attendance:pipeline_crop_embed' %}">Step 1 (Crop &amp; Embed)</a>.
+        </p>
+
+        <form method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+
+          <!-- Person type -->
+          <div class="mb-3">
+            <label class="form-label fw-medium mb-2 small text-uppercase text-muted">Person Type</label>
+            <div class="d-flex gap-4">
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="person_type"
+                       id="pt_student" value="Student" checked>
+                <label class="form-check-label fw-medium" for="pt_student">
+                  <i class="bi bi-mortarboard text-success me-1"></i>Student
+                </label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="person_type"
+                       id="pt_faculty" value="Faculty">
+                <label class="form-check-label fw-medium" for="pt_faculty">
+                  <i class="bi bi-person-workspace text-primary me-1"></i>Faculty
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Folder name -->
+          <div class="mb-3">
+            <label class="form-label fw-medium">Folder Name <span class="text-danger">*</span></label>
+            <input type="text" name="folder_name" class="form-control"
+                   placeholder="e.g. 250160450050 or CS006" required>
+            <div class="form-text">This is usually the roll number or faculty ID.</div>
+          </div>
+
+          <!-- Photo upload -->
+          <div class="mb-4">
+            <label class="form-label fw-medium">Select Photos <span class="text-danger">*</span></label>
+            <div class="drop-zone" id="photo-drop-zone"
+                 onclick="document.getElementById('id_photos').click()">
+              <i class="bi bi-cloud-arrow-up fs-2 text-primary d-block mb-1"></i>
+              <p class="mb-1 fw-medium">Click or drag &amp; drop photos here</p>
+              <small class="text-muted" id="photo-count">Multiple files allowed — JPG, PNG, WEBP</small>
+              <input type="file" name="photos" id="id_photos"
+                     accept="image/*" multiple style="display:none;">
+            </div>
+          </div>
+
+          <!-- Preview grid -->
+          <div id="preview-grid" class="mb-4 d-flex flex-wrap gap-2"></div>
+
+          <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold"
+                  onclick="showSpinner(event)">
+            <i class="bi bi-cloud-upload me-1"></i> Upload &amp; Create Folder
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Right: Log + existing folders ── -->
+  <div class="col-12 col-lg-6">
+
+    <!-- Upload log -->
+    {% if log is not None %}
+    <div class="card shadow-sm mb-3" style="border-radius:14px;">
+      <div class="card-header bg-white py-3 px-4 border-0">
+        <h6 class="mb-0 fw-semibold">
+          {% if success %}
+            <i class="bi bi-check-circle-fill text-success me-1"></i>Upload Successful
+          {% else %}
+            <i class="bi bi-x-circle-fill text-danger me-1"></i>Upload Failed
+          {% endif %}
+        </h6>
+      </div>
+      <div class="card-body p-4">
+        <pre class="p-3 small mb-0"
+             style="background:#0f172a;color:#e2e8f0;border-radius:10px;
+                    white-space:pre-wrap;">{{ log }}</pre>
+        {% if success %}
+        <div class="alert alert-success mt-3 py-2 small mb-0">
+          <i class="bi bi-arrow-right-circle-fill me-1"></i>
+          Now run
+          <a href="{% url 'attendance:pipeline_crop_embed' %}" class="alert-link">
+            Step 1 — Crop &amp; Embed
+          </a> to process these photos.
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+    <div class="card shadow-sm mb-3 d-flex align-items-center justify-content-center"
+         style="border-radius:14px;min-height:200px;border:2px dashed #e2e8f0;">
+      <div class="text-center text-muted py-4">
+        <i class="bi bi-upload fs-1 d-block mb-2 opacity-50"></i>
+        <p class="mb-0">Upload log will appear here.</p>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Existing folders -->
+    <div class="card shadow-sm" style="border-radius:14px;">
+      <div class="card-header bg-white py-3 px-4 border-0">
+        <h6 class="mb-0 fw-semibold">
+          <i class="bi bi-folder2-open text-muted me-2"></i>Existing Folders
+        </h6>
+      </div>
+      <div class="card-body p-0">
+        <div class="row g-0">
+          <!-- Student folders -->
+          <div class="col-md-6 border-end">
+            <div class="p-3" style="background:#f0fdf4;">
+              <span class="badge bg-success mb-2">
+                <i class="bi bi-mortarboard me-1"></i>Student ({{ student_folders|length }})
+              </span>
+            </div>
+            <div style="max-height:200px;overflow-y:auto;">
+              {% for f in student_folders %}
+              <div class="px-3 py-1 small border-bottom d-flex align-items-center gap-1">
+                <i class="bi bi-folder-fill text-success" style="font-size:.7rem;"></i>
+                <code class="small">{{ f }}</code>
+              </div>
+              {% empty %}
+              <div class="px-3 py-3 text-muted small">No student folders</div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- Faculty folders -->
+          <div class="col-md-6">
+            <div class="p-3" style="background:#f5f3ff;">
+              <span class="badge" style="background:#7c3aed;">
+                <i class="bi bi-person-workspace me-1"></i>Faculty ({{ faculty_folders|length }})
+              </span>
+            </div>
+            <div style="max-height:200px;overflow-y:auto;">
+              {% for f in faculty_folders %}
+              <div class="px-3 py-1 small border-bottom d-flex align-items-center gap-1">
+                <i class="bi bi-folder-fill text-primary" style="font-size:.7rem;"></i>
+                <code class="small">{{ f }}</code>
+              </div>
+              {% empty %}
+              <div class="px-3 py-3 text-muted small">No faculty folders</div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const input    = document.getElementById('id_photos');
+  const dropZone = document.getElementById('photo-drop-zone');
+  const countLabel = document.getElementById('photo-count');
+  const previewGrid = document.getElementById('preview-grid');
+
+  let allFiles = [];
+
+  input.addEventListener('change', function () {
+    addFiles(Array.from(this.files));
+  });
+
+  dropZone.addEventListener('dragover',  e => { e.preventDefault(); dropZone.style.background = '#ede9fe'; });
+  dropZone.addEventListener('dragleave', () => { dropZone.style.background = ''; });
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault(); dropZone.style.background = '';
+    const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'));
+    addFiles(files);
+    syncInput();
+  });
+
+  function addFiles(files) {
+    files.forEach(file => {
+      if (!allFiles.some(f => f.name === file.name && f.size === file.size)) {
+        allFiles.push(file);
+      }
+    });
+    renderPreviews();
+    syncInput();
+  }
+
+  function syncInput() {
+    const dt = new DataTransfer();
+    allFiles.forEach(f => dt.items.add(f));
+    input.files = dt.files;
+  }
+
+  function renderPreviews() {
+    previewGrid.innerHTML = '';
+    if (allFiles.length === 0) {
+      countLabel.textContent = 'Multiple files allowed — JPG, PNG, WEBP';
+      return;
+    }
+    countLabel.textContent = allFiles.length + ' photo(s) selected';
+
+    allFiles.forEach((file, idx) => {
+      const wrapper = document.createElement('div');
+      wrapper.style.cssText = 'position:relative; display:inline-block;';
+
+      const img = document.createElement('img');
+      img.style.cssText = 'width:70px; height:70px; object-fit:cover; border-radius:8px; border:1px solid #e2e8f0;';
+
+      const removeBtn = document.createElement('button');
+      removeBtn.type = 'button';
+      removeBtn.innerHTML = '<i class="bi bi-x-lg"></i>';
+      removeBtn.style.cssText = 'position:absolute; top:1px; right:1px; border:none; background:rgba(0,0,0,0.6); color:#fff; border-radius:50%; width:18px; height:18px; font-size:9px; display:flex; align-items:center; justify-content:center; cursor:pointer;';
+      removeBtn.onclick = () => {
+        allFiles.splice(idx, 1);
+        renderPreviews();
+        syncInput();
+      };
+
+      wrapper.appendChild(img);
+      wrapper.appendChild(removeBtn);
+      previewGrid.appendChild(wrapper);
+
+      const reader = new FileReader();
+      reader.onload = e => { img.src = e.target.result; };
+      reader.readAsDataURL(file);
+    });
+  }
+</script>
+{% endblock %}

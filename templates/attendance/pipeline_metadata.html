@@ -1,0 +1,372 @@
+{% extends "base.html" %}
+{% block title %}Step 2 – Update Metadata{% endblock %}
+{% block page_title %}Pipeline · Step 2 — Update Student / Faculty Metadata{% endblock %}
+
+{% block content %}
+
+<!-- ── Toggle buttons ── -->
+<div class="d-flex gap-2 mb-4">
+  <button type="button" id="btn-manual" class="btn btn-primary px-4 py-2 fw-semibold"
+          onclick="showSection('manual')">
+    <i class="bi bi-person-plus me-1"></i>Manual Entry
+  </button>
+  <button type="button" id="btn-csv" class="btn btn-outline-secondary px-4 py-2 fw-semibold"
+          onclick="showSection('csv')">
+    <i class="bi bi-file-earmark-spreadsheet me-1"></i>CSV Bulk Upload
+  </button>
+</div>
+
+<!-- ── Manual Entry Section ── -->
+<div id="section-manual" style="display:block;">
+  <div class="row g-4">
+    <div class="col-12 col-lg-7">
+      <div class="card shadow-sm" style="border-radius:14px;">
+        <div class="card-header bg-white py-3 px-4 border-0">
+          <h6 class="mb-0 fw-semibold">
+            <i class="bi bi-person-plus text-primary me-2"></i>Single Person Entry
+          </h6>
+        </div>
+        <div class="card-body px-4 pb-4 pt-2">
+
+          <form method="post" id="manual-form" autocomplete="off">
+            {% csrf_token %}
+
+            <!-- Person type -->
+            <div class="mb-3">
+              <label class="form-label fw-medium mb-2 small text-uppercase text-muted">Person Type</label>
+              <div class="d-flex gap-4">
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="person_type"
+                         id="pt_student" value="student"
+                         {% if manual_form.person_type.value != 'faculty' %}checked{% endif %}>
+                  <label class="form-check-label" for="pt_student">
+                    <i class="bi bi-mortarboard text-success me-1"></i>Student
+                  </label>
+                </div>
+                <div class="form-check">
+                  <input class="form-check-input" type="radio" name="person_type"
+                         id="pt_faculty" value="faculty"
+                         {% if manual_form.person_type.value == 'faculty' %}checked{% endif %}>
+                  <label class="form-check-label" for="pt_faculty">
+                    <i class="bi bi-person-workspace text-primary me-1"></i>Faculty
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Roll number -->
+            <div class="mb-3">
+              <label class="form-label fw-medium">Roll Number *</label>
+              <input type="text" name="roll_number" class="form-control"
+                     placeholder="e.g. 250160450050"
+                     value="{{ manual_form.roll_number.value|default:'' }}">
+              {% if manual_form.roll_number.errors %}
+                <div class="text-danger small mt-1">{{ manual_form.roll_number.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            <!-- Student fields -->
+            <div id="student-fields">
+              <div class="mb-3">
+                <label class="form-label fw-medium">Student Name *</label>
+                <input type="text" name="student_name" class="form-control"
+                       placeholder="e.g. Rahul Sharma"
+                       value="{{ manual_form.student_name.value|default:'' }}">
+                {% if manual_form.student_name.errors %}
+                  <div class="text-danger small mt-1">{{ manual_form.student_name.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="row g-2 mb-3">
+                <div class="col-8">
+                  <label class="form-label fw-medium">Course *</label>
+                  <input type="text" name="course" class="form-control"
+                         placeholder="e.g. MScIT"
+                         value="{{ manual_form.course.value|default:'' }}">
+                  {% if manual_form.course.errors %}
+                    <div class="text-danger small mt-1">{{ manual_form.course.errors.0 }}</div>
+                  {% endif %}
+                </div>
+                <div class="col-4">
+                  <label class="form-label fw-medium">Semester *</label>
+                  <input type="number" name="semester" class="form-control"
+                         placeholder="3" min="1" max="10"
+                         value="{{ manual_form.semester.value|default:'' }}">
+                  {% if manual_form.semester.errors %}
+                    <div class="text-danger small mt-1">{{ manual_form.semester.errors.0 }}</div>
+                  {% endif %}
+                </div>
+              </div>
+              <div class="mb-3">
+                <label class="form-label fw-medium">Admission Year <span class="text-danger">*</span></label>
+                <input type="number" name="admission_year" class="form-control"
+                       placeholder="e.g. 2024" min="2000" max="2100" required
+                       value="{{ manual_form.admission_year.value|default:'' }}">
+                {% if manual_form.admission_year.errors %}
+                  <div class="text-danger small mt-1">{{ manual_form.admission_year.errors.0 }}</div>
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- Faculty fields -->
+            <div id="faculty-fields" style="display:none;">
+              <div class="mb-3">
+                <label class="form-label fw-medium">Faculty Name *</label>
+                <input type="text" name="faculty_name" class="form-control"
+                       placeholder="e.g. Dr. Priya Patel"
+                       value="{{ manual_form.faculty_name.value|default:'' }}">
+                {% if manual_form.faculty_name.errors %}
+                  <div class="text-danger small mt-1">{{ manual_form.faculty_name.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="mb-3">
+                <label class="form-label fw-medium">Department *</label>
+                <input type="text" name="department" class="form-control"
+                       placeholder="e.g. Computer Science"
+                       value="{{ manual_form.department.value|default:'' }}">
+                {% if manual_form.department.errors %}
+                  <div class="text-danger small mt-1">{{ manual_form.department.errors.0 }}</div>
+                {% endif %}
+              </div>
+            </div>
+
+            <!-- Common fields (both student & faculty) -->
+            <hr class="my-3">
+            <p class="small text-muted fw-semibold text-uppercase mb-3">
+              <i class="bi bi-telephone me-1"></i>Contact Info
+            </p>
+            <div class="row g-2 mb-3">
+              <div class="col-12 col-sm-6">
+                <label class="form-label fw-medium">Mobile Number <span class="text-danger">*</span></label>
+                <input type="text" name="mobile_number" class="form-control"
+                       placeholder="e.g. 9876543210" required
+                       value="{{ manual_form.mobile_number.value|default:'' }}">
+                {% if manual_form.mobile_number.errors %}
+                  <div class="text-danger small mt-1">{{ manual_form.mobile_number.errors.0 }}</div>
+                {% endif %}
+              </div>
+              <div class="col-12 col-sm-6">
+                <label class="form-label fw-medium">Email ID <span class="text-danger">*</span></label>
+                <input type="email" name="email" class="form-control"
+                       placeholder="e.g. rahul@example.com" required
+                       value="{{ manual_form.email.value|default:'' }}">
+                {% if manual_form.email.errors %}
+                  <div class="text-danger small mt-1">{{ manual_form.email.errors.0 }}</div>
+                {% endif %}
+              </div>
+            </div>
+
+            <button type="submit" name="submit_manual"
+                    class="btn btn-primary w-100 py-2 fw-semibold"
+                    onclick="showSpinner(event)">
+              <i class="bi bi-check-circle me-1"></i> Save to Qdrant
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Manual result -->
+    <div class="col-12 col-lg-5">
+      {% if manual_log is not None %}
+      <div class="card shadow-sm" style="border-radius:14px;">
+        <div class="card-header bg-white py-3 px-4 border-0">
+          <h6 class="mb-0 fw-semibold">
+            {% if manual_success %}
+              <i class="bi bi-check-circle-fill text-success me-1"></i>Updated Successfully
+            {% else %}
+              <i class="bi bi-x-circle-fill text-danger me-1"></i>Update Failed
+            {% endif %}
+          </h6>
+        </div>
+        <div class="card-body p-4">
+          <pre class="p-3 small mb-0"
+               style="background:#0f172a;color:#e2e8f0;border-radius:10px;
+                      white-space:pre-wrap;">{{ manual_log }}</pre>
+          {% if manual_success %}
+          <div class="alert alert-success mt-3 py-2 small mb-0">
+            <i class="bi bi-arrow-right-circle-fill me-1"></i>
+            Ready to <a href="{% url 'attendance:recognize' %}" class="alert-link">Take Attendance</a>.
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% else %}
+      <div class="card shadow-sm d-flex align-items-center justify-content-center"
+           style="border-radius:14px;min-height:240px;border:2px dashed #e2e8f0;">
+        <div class="text-center text-muted py-5">
+          <i class="bi bi-person-check fs-2 d-block mb-2"></i>
+          <p class="mb-0">Result will appear here after submitting.</p>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div><!-- /section-manual -->
+
+
+<!-- ── CSV Upload Section ── -->
+<div id="section-csv" style="display:none;">
+  <div class="row g-4">
+    <div class="col-12 col-lg-7">
+      <div class="card shadow-sm" style="border-radius:14px;">
+        <div class="card-header bg-white py-3 px-4 border-0">
+          <h6 class="mb-0 fw-semibold">
+            <i class="bi bi-file-earmark-spreadsheet text-warning me-2"></i>Bulk CSV Upload
+          </h6>
+        </div>
+        <div class="card-body px-4 pb-4 pt-2">
+
+          <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            <!-- Drop zone -->
+            <div class="mb-3">
+              <label class="form-label fw-medium">CSV File</label>
+              <div class="drop-zone" id="csv-drop-zone"
+                   onclick="document.getElementById('id_csv_file').click()">
+                <i class="bi bi-cloud-arrow-up fs-2 text-warning d-block mb-1"></i>
+                <p class="mb-1 fw-medium">Click or drag &amp; drop CSV here</p>
+                <small class="text-muted" id="csv-filename">Only .csv files accepted</small>
+                {{ csv_form.csv_file }}
+              </div>
+              {% if csv_form.csv_file.errors %}
+                <div class="text-danger small mt-1">{{ csv_form.csv_file.errors.0 }}</div>
+              {% endif %}
+            </div>
+
+            <button type="submit" name="submit_csv"
+                    class="btn btn-warning w-100 py-2 text-dark fw-semibold"
+                    onclick="showSpinner(event)">
+              <i class="bi bi-cloud-upload me-1"></i> Update from CSV
+            </button>
+          </form>
+
+          <!-- CSV format guide -->
+          <div class="mt-3 p-3 rounded" style="background:#f8fafc;border:1px solid #e2e8f0;">
+            <p class="small fw-semibold mb-2">
+              <i class="bi bi-info-circle text-primary me-1"></i>CSV Rules
+            </p>
+            <ul class="small text-muted mb-2 ps-3">
+              <li><code>roll_number</code> — required (identity key)</li>
+              <li>All other columns are optional</li>
+              <li>Include only the columns you want to update</li>
+              <li>Empty cells in a row are skipped (existing value kept)</li>
+            </ul>
+            <p class="small fw-semibold mb-1 mt-2">Supported columns:</p>
+            <div class="d-flex flex-wrap gap-1">
+              <code class="small bg-light px-1 rounded">student_name</code>
+              <code class="small bg-light px-1 rounded">faculty_name</code>
+              <code class="small bg-light px-1 rounded">course</code>
+              <code class="small bg-light px-1 rounded">semester</code>
+              <code class="small bg-light px-1 rounded">department</code>
+              <code class="small bg-light px-1 rounded">mobile_number</code>
+              <code class="small bg-light px-1 rounded">email</code>
+              <code class="small bg-light px-1 rounded">admission_year</code>
+              <code class="small bg-light px-1 rounded">role</code>
+            </div>
+            <p class="small text-muted mt-2 mb-0">
+              <strong>Example:</strong> CSV with only <code>roll_number, mobile_number</code>
+              will update only mobile numbers, nothing else.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CSV result -->
+    <div class="col-12 col-lg-5">
+      {% if csv_log is not None %}
+      <div class="card shadow-sm" style="border-radius:14px;">
+        <div class="card-header bg-white py-3 px-4 border-0">
+          <h6 class="mb-0 fw-semibold">
+            {% if csv_success %}
+              <i class="bi bi-check-circle-fill text-success me-1"></i>All Updated
+            {% else %}
+              <i class="bi bi-exclamation-triangle-fill text-warning me-1"></i>Finished with issues
+            {% endif %}
+          </h6>
+        </div>
+        <div class="card-body p-4">
+          <pre class="p-3 small mb-0"
+               style="background:#0f172a;color:#e2e8f0;border-radius:10px;
+                      max-height:340px;overflow-y:auto;white-space:pre-wrap;">{{ csv_log }}</pre>
+          {% if csv_success %}
+          <div class="alert alert-success mt-3 py-2 small mb-0">
+            <i class="bi bi-arrow-right-circle-fill me-1"></i>
+            Ready to <a href="{% url 'attendance:recognize' %}" class="alert-link">Take Attendance</a>.
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% else %}
+      <div class="card shadow-sm d-flex align-items-center justify-content-center"
+           style="border-radius:14px;min-height:240px;border:2px dashed #e2e8f0;">
+        <div class="text-center text-muted py-5">
+          <i class="bi bi-terminal fs-2 d-block mb-2"></i>
+          <p class="mb-0">Log will appear here after running.</p>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div><!-- /section-csv -->
+
+{% endblock %}
+
+
+{% block extra_js %}
+<script>
+  /* ── Section toggle (no Bootstrap tabs — plain show/hide) ── */
+  function showSection(name) {
+    document.getElementById('section-manual').style.display = name === 'manual' ? 'block' : 'none';
+    document.getElementById('section-csv').style.display    = name === 'csv'    ? 'block' : 'none';
+
+    // Highlight active button
+    const btnM = document.getElementById('btn-manual');
+    const btnC = document.getElementById('btn-csv');
+    if (name === 'manual') {
+      btnM.className = 'btn btn-primary px-4 py-2 fw-semibold';
+      btnC.className = 'btn btn-outline-secondary px-4 py-2 fw-semibold';
+    } else {
+      btnC.className = 'btn btn-warning px-4 py-2 fw-semibold text-dark';
+      btnM.className = 'btn btn-outline-secondary px-4 py-2 fw-semibold';
+    }
+  }
+
+  /* ── Auto-open correct section after submit ── */
+  {% if csv_log is not None or csv_form.errors %}
+    showSection('csv');
+  {% else %}
+    showSection('manual');
+  {% endif %}
+
+  /* ── CSV drag & drop ── */
+  const csvInput = document.getElementById('id_csv_file');
+  const csvDrop  = document.getElementById('csv-drop-zone');
+  const csvLabel = document.getElementById('csv-filename');
+
+  csvInput.addEventListener('change', () => {
+    if (csvInput.files[0]) csvLabel.textContent = csvInput.files[0].name;
+  });
+  csvDrop.addEventListener('dragover',  e => { e.preventDefault(); csvDrop.style.background = '#fef9c3'; });
+  csvDrop.addEventListener('dragleave', () => { csvDrop.style.background = ''; });
+  csvDrop.addEventListener('drop', e => {
+    e.preventDefault(); csvDrop.style.background = '';
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+    const dt = new DataTransfer(); dt.items.add(file);
+    csvInput.files = dt.files;
+    csvLabel.textContent = file.name;
+  });
+
+  /* ── Manual: Student / Faculty field toggle ── */
+  function toggleFields() {
+    const isFaculty = document.getElementById('pt_faculty').checked;
+    document.getElementById('student-fields').style.display = isFaculty ? 'none' : '';
+    document.getElementById('faculty-fields').style.display = isFaculty ? '' : 'none';
+  }
+  document.getElementById('pt_student').addEventListener('change', toggleFields);
+  document.getElementById('pt_faculty').addEventListener('change', toggleFields);
+  toggleFields();
+</script>
+{% endblock %}

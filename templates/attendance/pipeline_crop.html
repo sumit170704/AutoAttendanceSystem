@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Step 1 – Crop Faces{% endblock %}
+{% block page_title %}Pipeline · Step 1 — Crop &amp; Align Faces{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+
+  <!-- ── Left: Form ── -->
+  <div class="col-12 col-lg-5">
+    <div class="card shadow-sm" style="border-radius:14px;">
+      <div class="card-body p-4">
+
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <span class="badge bg-primary rounded-pill fs-6">1</span>
+          <h5 class="mb-0 fw-semibold">Crop Faces</h5>
+        </div>
+        <p class="text-muted small mb-4">
+          Detects the single face in each student photo and saves a
+          112×112 aligned crop to the output folder.
+        </p>
+
+        <form method="post" id="crop-form">
+          {% csrf_token %}
+
+          <!-- Input folder -->
+          <div class="mb-3">
+            <label class="form-label fw-medium">
+              <i class="bi bi-folder2-open me-1 text-primary"></i>
+              {{ form.input_folder.label }}
+            </label>
+            {{ form.input_folder }}
+            {% if form.input_folder.errors %}
+              <div class="text-danger small mt-1">{{ form.input_folder.errors.0 }}</div>
+            {% endif %}
+            <div class="form-text">{{ form.input_folder.help_text }}</div>
+          </div>
+
+          <!-- Output folder -->
+          <div class="mb-4">
+            <label class="form-label fw-medium">
+              <i class="bi bi-folder-check me-1 text-success"></i>
+              {{ form.output_folder.label }}
+            </label>
+            {{ form.output_folder }}
+            {% if form.output_folder.errors %}
+              <div class="text-danger small mt-1">{{ form.output_folder.errors.0 }}</div>
+            {% endif %}
+            <div class="form-text">{{ form.output_folder.help_text }}</div>
+          </div>
+
+          <button type="submit" class="btn btn-primary w-100 py-2"
+                  onclick="showSpinner(event)">
+            <i class="bi bi-scissors me-1"></i> Run Crop Pipeline
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Info card -->
+    <div class="card mt-3 shadow-sm" style="border-radius:14px;">
+      <div class="card-body px-4 py-3">
+        <h6 class="fw-semibold mb-3">What this does</h6>
+        <ul class="list-unstyled small text-muted mb-0">
+          <li class="mb-2">
+            <i class="bi bi-check-circle-fill text-success me-2"></i>
+            Reads every sub-folder inside the Input Folder (each sub-folder = one student, named by roll number).
+          </li>
+          <li class="mb-2">
+            <i class="bi bi-check-circle-fill text-success me-2"></i>
+            Skips images with 0 or more than 1 face detected.
+          </li>
+          <li class="mb-2">
+            <i class="bi bi-check-circle-fill text-success me-2"></i>
+            Uses InsightFace <code>norm_crop</code> for precise 5-landmark alignment.
+          </li>
+          <li>
+            <i class="bi bi-check-circle-fill text-success me-2"></i>
+            Saves <code>112×112</code> JPEG crops to the same sub-folder structure in the Output Folder.
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Right: Log output ── -->
+  <div class="col-12 col-lg-7">
+    {% if log is not None %}
+    <div class="card shadow-sm" style="border-radius:14px;">
+      <div class="card-header bg-white d-flex align-items-center justify-content-between py-3 px-4">
+        <h6 class="mb-0 fw-semibold">
+          {% if success %}
+            <i class="bi bi-check-circle-fill text-success me-1"></i> Completed
+          {% else %}
+            <i class="bi bi-exclamation-triangle-fill text-warning me-1"></i> Finished with issues
+          {% endif %}
+        </h6>
+      </div>
+      <div class="card-body p-0">
+        <pre class="p-4 mb-0 small"
+             style="background:#0f172a; color:#e2e8f0; border-radius:0 0 14px 14px;
+                    max-height:520px; overflow-y:auto; white-space:pre-wrap;">{{ log }}</pre>
+      </div>
+    </div>
+    {% else %}
+    <div class="card shadow-sm d-flex align-items-center justify-content-center"
+         style="border-radius:14px; min-height:260px; border:2px dashed #e2e8f0;">
+      <div class="text-center text-muted py-5">
+        <i class="bi bi-terminal fs-2 d-block mb-2"></i>
+        <p class="mb-0">Output log will appear here after running.</p>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Next step hint -->
+    {% if success %}
+    <div class="alert alert-success mt-3 d-flex align-items-center gap-3">
+      <i class="bi bi-arrow-right-circle-fill fs-4"></i>
+      <div>
+        Cropping done! Now go to
+        <a href="{% url 'attendance:pipeline_embed' %}" class="alert-link">
+          Step 2 – Generate Embeddings
+        </a> using the Output Folder above.
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}

@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}Step 1 – Crop & Embed{% endblock %}
+{% block page_title %}Pipeline · Step 1 — Crop Faces &amp; Generate Embeddings{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+
+  <!-- ── Left: Form ── -->
+  <div class="col-12 col-lg-5">
+    <div class="card shadow-sm" style="border-radius:14px;">
+      <div class="card-body p-4">
+
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <span class="badge bg-primary rounded-pill fs-6">1</span>
+          <h5 class="mb-0 fw-semibold">Crop &amp; Embed</h5>
+        </div>
+        <p class="text-muted small mb-4">
+          Select <strong>Student</strong> or <strong>Faculty</strong>. Paths are set automatically.
+          The pipeline will crop faces to 112×112, then upload embeddings to Qdrant.
+        </p>
+
+        <form method="post" id="crop-embed-form">
+          {% csrf_token %}
+
+          <!-- Person type selector -->
+          <div class="mb-4">
+            <label class="form-label fw-medium mb-2">Person Type</label>
+            <div class="d-flex gap-3">
+              {% for radio in form.person_type %}
+              <div class="form-check form-check-inline">
+                {{ radio.tag }}
+                <label class="form-check-label fw-medium" for="{{ radio.id_for_label }}">
+                  {% if radio.choice_label == 'Student' %}
+                    <i class="bi bi-mortarboard me-1 text-success"></i>
+                  {% else %}
+                    <i class="bi bi-person-workspace me-1 text-primary"></i>
+                  {% endif %}
+                  {{ radio.choice_label }}
+                </label>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <!-- Auto-resolved paths preview -->
+          <div class="mb-3 p-3 rounded" style="background:#f8fafc; border:1px solid #e2e8f0;">
+            <div class="small text-muted mb-2 fw-medium">
+              <i class="bi bi-info-circle me-1"></i>Paths (auto-set by selection above)
+            </div>
+            <div class="small mb-1" id="input-path-row">
+              <span class="text-muted">Input    :</span>
+              <code id="show-input">{{ input_path }}</code>
+            </div>
+            <div class="small mb-1">
+              <span class="text-muted">Output   :</span>
+              <code id="show-output">{{ output_path }}</code>
+            </div>
+            <div class="small">
+              <span class="text-muted">Processed:</span>
+              <code id="show-processed">{{ input_path|default:"" }}</code>
+            </div>
+            <div class="form-text mt-1">
+              <i class="bi bi-arrow-right text-warning"></i>
+              After crop, each person's raw folder is moved to
+              <code>Image_Data/process_data/&lt;type&gt;/</code>
+            </div>
+          </div>
+
+          {% if form.non_field_errors %}
+            <div class="alert alert-danger py-2 small">{{ form.non_field_errors }}</div>
+          {% endif %}
+
+          <button type="submit" class="btn btn-primary w-100 py-2"
+                  onclick="showSpinner(event)">
+            <i class="bi bi-play-circle me-1"></i> Run Crop + Embed Pipeline
+          </button>
+        </form>
+      </div>
+    </div>
+
+    
+  </div>
+
+  <!-- ── Right: Log ── -->
+  <div class="col-12 col-lg-7">
+    {% if log is not None %}
+    <div class="card shadow-sm" style="border-radius:14px;">
+      <div class="card-header bg-white py-3 px-4">
+        <h6 class="mb-0 fw-semibold">
+          {% if success %}
+            <i class="bi bi-check-circle-fill text-success me-1"></i> Pipeline Completed
+          {% else %}
+            <i class="bi bi-exclamation-triangle-fill text-warning me-1"></i> Finished with issues
+          {% endif %}
+        </h6>
+      </div>
+      <div class="card-body p-0">
+        <pre class="p-4 mb-0 small"
+             style="background:#0f172a; color:#e2e8f0;
+                    border-radius: 0 0 14px 14px;
+                    max-height:540px; overflow-y:auto;
+                    white-space:pre-wrap;">{{ log }}</pre>
+      </div>
+    </div>
+
+    {% if success %}
+    <div class="alert alert-success mt-3 d-flex align-items-center gap-3">
+      <i class="bi bi-arrow-right-circle-fill fs-4"></i>
+      <div>
+        Done! Now go to
+        <a href="{% url 'attendance:pipeline_metadata' %}" class="alert-link">
+          Step 2 – Update Metadata
+        </a> to add names, course, and semester.
+      </div>
+    </div>
+    {% endif %}
+
+    {% else %}
+    <div class="card shadow-sm d-flex align-items-center justify-content-center"
+         style="border-radius:14px; min-height:280px; border:2px dashed #e2e8f0;">
+      <div class="text-center text-muted py-5">
+        <i class="bi bi-terminal fs-2 d-block mb-2"></i>
+        <p class="mb-0">Pipeline log will appear here after running.</p>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const BASE_INPUT     = "{{ input_path|escapejs }}".replace(/[/\\][^/\\]+$/, '/');
+  const BASE_OUTPUT    = "{{ output_path|escapejs }}".replace(/[/\\][^/\\]+$/, '/');
+  const IMAGE_DATA_DIR = BASE_INPUT.replace(/Image_Data[/\\]$/, '');
+
+  document.querySelectorAll('input[name="person_type"]').forEach(r => {
+    r.addEventListener('change', function () {
+      const t = this.value;
+      document.getElementById('show-input').textContent     = BASE_INPUT  + t;
+      document.getElementById('show-output').textContent    = BASE_OUTPUT + t;
+      document.getElementById('show-processed').textContent =
+        IMAGE_DATA_DIR + 'Image_Data/process_data/' + t;
+    });
+  });
+</script>
+{% endblock %}
